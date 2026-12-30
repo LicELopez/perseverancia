@@ -1,0 +1,6 @@
+# Dependencias (se reinstalan con npm install)
+node_modules/
+
+# Capturas de npm run check y compilación
+check/
+dist/

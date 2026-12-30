@@ -46,3 +46,40 @@ Quiero construir, con ayuda de Claude, una simulación en 3D de **Perseverance**
 - Se escribió la descripción, el alcance, la propuesta técnica y el plan de 60 minutos.
 - **Estado:** todavía no hay código.
 - **Siguiente paso:** crear la escena 3D base.
+
+### 30/12/2026: Pasos 1 y 2 de PLAN.md (Vite + Three.js, arranque rápido)
+
+- Se cambió el enfoque según `plan.png`: paisaje de Marte de película con Vite y Three.js (ver `PLAN.md`).
+- Se creó el proyecto: `package.json`, `index.html` y `src/main.js`; se instalaron three, vite y playwright-core.
+- Primera escena mínima: suelo rojizo, cielo caramelo con niebla y sol de tarde con sombras suaves.
+- Servidor en marcha en http://localhost:5173 (responde 200).
+- **Qué falló:** nada por ahora; todavía no se revisa la consola (eso lo hará `npm run check`).
+- **Siguiente paso:** paso 3, dunas, rocas, polvo y las dos lunas.
+
+### 30/12/2026: Paso 3 de PLAN.md (mejoras de la escena)
+
+- Terreno de 1400 m con dunas de cresta afilada (más altas al fondo), colinas y colores por altura.
+- 160 rocas con 5 formas deformadas (InstancedMesh), con sombra.
+- Cielo con degradado caramelo, halo y disco del sol; niebla de polvo y 4000 partículas que arrastra el viento.
+- Sol bajo y cálido con sombras suaves que siguen a la cámara, relleno frío y tone mapping ACES.
+- Fobos (alargada) y Deimos (pequeña) en el cielo.
+- Cámara baja con paneo lento; `?t=segundos` congela un momento para capturas repetibles.
+- **Qué falló:** nada al compilar (`vite build` sin errores); aún no se ha visto en el navegador.
+- **Siguiente paso:** paso 4, `npm run check` con captura y errores de consola, y corregir lo que se vea mal.
+
+### 30/12/2026: Paso 4 de PLAN.md (revisión con `npm run check`, 3 rondas)
+
+- `scripts/check.mjs`: Playwright con el Chrome instalado (`D:\Program Files\Google\Chrome`, no está en la ruta normal), invisible; guarda `check/screenshot.png` y lista errores de consola, de página y de red.
+- **Ronda 1:** 404 de `three.js` (caché vieja de Vite), lunas oscuras que parecían rocas, rocas casi negras (el color de instancia se multiplicaba con el del material) y sol pegado al borde. Se corrigió todo y se reinició Vite con `--force`; se agregó `vite.config.js`.
+- **Ronda 2:** sin errores tras agregar un ícono (el 404 restante era `favicon.ico`). Faltaba: disco del sol más oscuro que su halo, lunas muy pequeñas y pocas rocas al frente.
+- **Ronda 3:** se corrigieron esos tres detalles. **Sin errores de consola** y la captura muestra dunas, rocas, cielo caramelo con polvo, sol cálido con sombras y las dos lunas.
+- **Qué falló:** a veces Vite cancela la carga de `three.js` al recargar la página; el check lo muestra como aviso, no como error.
+- **Siguiente paso:** pendiente de lo que se decida (por ejemplo, volver al rover Perseverance dentro de este paisaje).
+
+### 30/12/2026: Pedido 2 (`modelo marte.png`), en progreso
+
+- Se descargó el modelo oficial de la NASA en `public/models/perseverance.glb` (usa compresión Draco; el decodificador se copió a `public/draco/`).
+- El rover se escala a 2,2 m de alto (tamaño real), se maneja con WASD o flechas, se inclina con el terreno, deja huellas y la cámara lo sigue.
+- En la consola se listan las piezas que son cámaras (Mastcam-Z, NavCams, Hazcams, WATSON, cámaras de descenso).
+- **Revisado:** carga sin errores de consola y a tamaño real.
+- **Falta:** probar manejo y huellas con `npm run check`, y quitar las rocas que tapan la cámara al inicio.
