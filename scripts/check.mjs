@@ -37,10 +37,12 @@ const navegador = await chromium.launch({
 
 const errores = [];
 const avisos = [];
+const mensajes = [];
 const pagina = await navegador.newPage({ viewport: { width: 1280, height: 720 } });
 pagina.on('console', (m) => {
   if (m.type() === 'error') errores.push(`[consola] ${m.text()}`);
   else if (m.type() === 'warning') avisos.push(`[aviso] ${m.text()}`);
+  else if (m.type() === 'log' && !m.text().startsWith('[vite]')) mensajes.push(`[log] ${m.text()}`);
 });
 pagina.on('pageerror', (e) => errores.push(`[página] ${e.message}`));
 pagina.on('response', (r) => {
@@ -55,15 +57,36 @@ pagina.on('requestfailed', (r) => {
 
 await pagina.goto(url, { waitUntil: 'load' });
 await pagina.waitForSelector('canvas', { timeout: 15000 }).catch(() => errores.push('[página] no apareció ningún <canvas>'));
-await pagina.waitForTimeout(3000); // dejar que dibuje varios cuadros
-
 mkdirSync('check', { recursive: true });
+
+// Si hay un rover, esperar a que cargue (el letrero cambia a las instrucciones de manejo)
+const hayRover = await pagina.locator('#estado').count();
+if (hayRover) {
+  await pagina
+    .waitForFunction(() => document.getElementById('estado')?.textContent.includes('W / S'), null, { timeout: 30000 })
+    .catch(() => errores.push('[página] el rover no terminó de cargar en 30 s'));
+}
+await pagina.waitForTimeout(2000); // dejar que dibuje varios cuadros
+await pagina.screenshot({ path: 'check/inicio.png' });
+
+if (hayRover) {
+  // Manejar: avanzar, girar a la izquierda avanzando y seguir recto, para dejar huellas
+  await pagina.keyboard.down('KeyW');
+  await pagina.waitForTimeout(3000);
+  await pagina.keyboard.down('KeyA');
+  await pagina.waitForTimeout(1800);
+  await pagina.keyboard.up('KeyA');
+  await pagina.waitForTimeout(1500);
+  await pagina.keyboard.up('KeyW');
+  await pagina.waitForTimeout(1500); // que frene y la cámara lo alcance
+}
 await pagina.screenshot({ path: salida });
 await navegador.close();
 
 console.log(`Chrome: ${chrome || 'canal chrome'}`);
 console.log(`Página: ${url}`);
-console.log(`Captura: ${salida}`);
+console.log(`Capturas: check/inicio.png y ${salida}${hayRover ? ' (después de manejar)' : ''}`);
+for (const m of mensajes) console.log(m);
 for (const a of avisos) console.log(a);
 if (errores.length) {
   console.log(`\n✗ ${errores.length} error(es):`);

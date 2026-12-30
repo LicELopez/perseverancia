@@ -76,10 +76,14 @@ Quiero construir, con ayuda de Claude, una simulación en 3D de **Perseverance**
 - **Qué falló:** a veces Vite cancela la carga de `three.js` al recargar la página; el check lo muestra como aviso, no como error.
 - **Siguiente paso:** pendiente de lo que se decida (por ejemplo, volver al rover Perseverance dentro de este paisaje).
 
-### 30/12/2026: Pedido 2 (`modelo marte.png`), en progreso
+### 30/12/2026: Pedido 2 (`modelo marte.png`)
 
 - Se descargó el modelo oficial de la NASA en `public/models/perseverance.glb` (usa compresión Draco; el decodificador se copió a `public/draco/`).
-- El rover se escala a 2,2 m de alto (tamaño real), se maneja con WASD o flechas, se inclina con el terreno, deja huellas y la cámara lo sigue.
-- En la consola se listan las piezas que son cámaras (Mastcam-Z, NavCams, Hazcams, WATSON, cámaras de descenso).
-- **Revisado:** carga sin errores de consola y a tamaño real.
-- **Falta:** probar manejo y huellas con `npm run check`, y quitar las rocas que tapan la cámara al inicio.
+- El rover se maneja con WASD o flechas, se inclina con el terreno, deja huellas continuas con surcos y la cámara lo sigue.
+- `npm run check` ahora espera a que cargue el rover, lo maneja con el teclado, guarda `check/inicio.png` y `check/screenshot.png` y muestra los mensajes de la consola.
+- Se despejaron las rocas de la zona de inicio.
+- **Ronda 1:** manejo, huellas y cámara funcionan, pero el rover salía grande (3,2 m de ancho al escalar por la altura), las huellas eran rectángulos sueltos y la lista de cámaras repetía subpiezas.
+- **Ronda 2:** se escala por el ancho (el modelo ya viene en metros): **2,70 m de ancho × 3,10 m de largo × 1,84 m de alto**. Huellas continuas. Sin errores de consola.
+- **Piezas que son cámaras** (para el final): `Mastcam_Z_cams`, `NavCams`, `hazcams_front`, `hazcams_rear`, `WATSON`, `Up_Look_Camera`, `Down_Look_Camera`.
+- **Qué falló o falta:** el rover atraviesa las rocas (no hay choques); el modelo mide 1,84 m de alto, un poco menos que los 2,2 m del real; las ruedas no giran porque el modelo las trae unidas en una sola pieza.
+- **Siguiente paso:** pendiente del próximo pedido (usar las cámaras).

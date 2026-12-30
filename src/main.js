@@ -201,10 +201,14 @@ for (let f = 0; f < FORMAS; f++) {
   rocas.receiveShadow = true;
   for (let i = 0; i < porForma; i++) {
     // Más rocas cerca de la cámara, menos al fondo
-    const z = 32 - Math.pow(azar(), 2.2) * 220;
-    // Cerca de la cámara se reparten en una franja más angosta, para que se vean en cuadro
-    const ancho = 40 + (32 - z) * 1.2;
-    const x = (azar() - 0.5) * ancho;
+    let x, z;
+    do {
+      z = 32 - Math.pow(azar(), 2.2) * 220;
+      // Cerca de la cámara se reparten en una franja más angosta, para que se vean en cuadro
+      const ancho = 40 + (32 - z) * 1.2;
+      x = (azar() - 0.5) * ancho;
+      // Despejar la zona donde empieza el rover y donde está la cámara al inicio
+    } while (Math.hypot(x, z - 26) < 13 || (Math.abs(x) < 5 && z > 4));
     const tam = 0.25 + Math.pow(azar(), 3) * 3.2;
     p3.set(x, altura(x, z) + tam * 0.05, z);
     e.set((azar() - 0.5) * 0.4, azar() * Math.PI * 2, (azar() - 0.5) * 0.4);
@@ -286,7 +290,9 @@ escena.add(polvo);
 // ---------------------------------------------------------------------------
 // Rover Perseverance (modelo oficial de la NASA, con compresión Draco)
 // ---------------------------------------------------------------------------
-const ALTO_REAL = 2.2; // metros: Perseverance mide 3 m de largo, 2,7 de ancho y 2,2 de alto
+// Perseverance mide unos 3 m de largo y 2,7 m de ancho. Escalamos por el ancho,
+// que es la medida más clara del modelo (el brazo y el mástil cambian largo y alto).
+const ANCHO_REAL = 2.7;
 const rover = new THREE.Group();   // se mueve y gira sobre el terreno
 rover.position.set(0, altura(0, 22), 22);
 rover.rotation.order = 'YXZ';
@@ -302,7 +308,7 @@ new GLTFLoader().setDRACOLoader(draco).load(
     const modelo = gltf.scene;
     const caja = new THREE.Box3().setFromObject(modelo);
     const tam = caja.getSize(new THREE.Vector3());
-    const escala = ALTO_REAL / tam.y;
+    const escala = ANCHO_REAL / tam.x;
     modelo.scale.setScalar(escala);
     // Centrar en X/Z y apoyar las ruedas en el suelo (y = 0)
     caja.setFromObject(modelo);
@@ -318,8 +324,10 @@ new GLTFLoader().setDRACOLoader(draco).load(
         o.castShadow = true;
         o.receiveShadow = true;
       }
-      // Piezas que son cámaras: Mastcam-Z, NavCams, Hazcams, WATSON y las de descenso
-      if (o.name && /cam|camera|watson/i.test(o.name) && !/cover|wiring/i.test(o.name)) camaras.push(o.name);
+      // Piezas que son cámaras: Mastcam-Z, NavCams, Hazcams, WATSON y las de descenso.
+      // Se omiten tapas y cables, y las subpiezas internas de una cámara ya anotada.
+      const esCamara = (n) => /cam|camera|watson/i.test(n) && !/cover|wiring/i.test(n);
+      if (o.name && esCamara(o.name) && !(o.parent && camaras.includes(o.parent.name))) camaras.push(o.name);
     });
     console.log('Piezas que son cámaras:', camaras);
 
@@ -376,11 +384,30 @@ function manejar(dt) {
 // ---------------------------------------------------------------------------
 // Huellas: marcas oscuras sobre la arena bajo las ruedas izquierdas y derechas
 // ---------------------------------------------------------------------------
+// Dibujo de la banda de rodadura: rayas transversales con bordes suaves
+function texturaRodada() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 32;
+  const ctx = c.getContext('2d');
+  const borde = ctx.createLinearGradient(0, 0, 64, 0);
+  borde.addColorStop(0, 'rgba(255,255,255,0)');
+  borde.addColorStop(0.15, 'rgba(255,255,255,0.6)');
+  borde.addColorStop(0.85, 'rgba(255,255,255,0.6)');
+  borde.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = borde;
+  ctx.fillRect(0, 0, 64, 32);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(0, 4, 64, 8);   // dos surcos por huella
+  ctx.fillRect(0, 20, 64, 8);
+  return new THREE.CanvasTexture(c);
+}
+const PASO_HUELLA = 0.25; // metros entre huellas = largo de cada una, para que la rodada sea continua
 const MAX_HUELLAS = 6000;
 const huellas = new THREE.InstancedMesh(
-  new THREE.PlaneGeometry(0.42, 0.26).rotateX(-Math.PI / 2),
+  new THREE.PlaneGeometry(0.42, PASO_HUELLA).rotateX(-Math.PI / 2),
   new THREE.MeshStandardMaterial({
-    color: '#4a1d0c', roughness: 1, transparent: true, opacity: 0.55, depthWrite: false,
+    color: '#4a1d0c', roughness: 1, map: texturaRodada(), transparent: true, opacity: 0.7, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }),
   MAX_HUELLAS
@@ -400,8 +427,8 @@ function normalTerreno(x, z) {
 }
 function dejarHuellas(distancia) {
   recorrido += distancia;
-  if (recorrido < 0.3) return;
-  recorrido = 0;
+  if (recorrido < PASO_HUELLA) return;
+  recorrido -= PASO_HUELLA;
   const yaw = rover.rotation.y;
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   qGiro.setFromAxisAngle(arriba, yaw);
